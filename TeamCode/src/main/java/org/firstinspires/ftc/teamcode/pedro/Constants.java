@@ -51,5 +51,6 @@ public class Constants {
         c.leftEncoderDirection.set(Encoder.FORWARD);
         c.rightEncoderDirection.set(Encoder.FORWARD);
         c.strafeEncoderDirection.set(Encoder.FORWARD);
+        //c.manualBrakeMode.set(true);
     });
 }
