@@ -22,6 +22,7 @@ public class Constants {
         c.backLeftDirection.set(DcMotorSimple.Direction.FORWARD);
         c.backRightDirection.set(DcMotorSimple.Direction.REVERSE);
     });
+/* 1st try
     public static ThreeWheelConfig localizerConfig = new ThreeWheelConfig(c -> {
         c.leftEncoderName.set("leftRear");
         c.rightEncoderName.set("rightRear");
@@ -32,6 +33,21 @@ public class Constants {
         c.forwardTicksToInches.set(0.0030446538659641056);
         c.strafeTicksToInches.set(0.002948765204570586);
         c.turnTicksToRadians.set(0.002450953058694188);
+        c.leftEncoderDirection.set(Encoder.FORWARD);
+        c.rightEncoderDirection.set(Encoder.FORWARD);
+        c.strafeEncoderDirection.set(Encoder.FORWARD);
+    });*/
+    // 2nd try
+    public static ThreeWheelConfig localizerConfig = new ThreeWheelConfig(c -> {
+        c.leftEncoderName.set("leftRear");
+        c.rightEncoderName.set("rightRear");
+        c.strafeEncoderName.set("rightFront");
+        c.leftPodY.set(4.4603823142968375);
+        c.rightPodY.set(-3.337720353510074);
+        c.strafePodX.set(0.9639984303801157);
+        c.forwardTicksToInches.set(0.0029713113466490366);
+        c.strafeTicksToInches.set(0.0029782217534280574);
+        c.turnTicksToRadians.set(0.00309187379985125);
         c.leftEncoderDirection.set(Encoder.FORWARD);
         c.rightEncoderDirection.set(Encoder.FORWARD);
         c.strafeEncoderDirection.set(Encoder.FORWARD);
