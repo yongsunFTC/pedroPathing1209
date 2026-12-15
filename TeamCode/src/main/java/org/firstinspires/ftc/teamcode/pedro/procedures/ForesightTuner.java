@@ -21,7 +21,7 @@ import static com.pedropathing.utils.Utils.linearFit;
 import static com.pedropathing.utils.Utils.quadraticFit;
 
 public class ForesightTuner extends Procedure {
-    private static final double MAX_HEADING_KP = 5;
+    private static final double MAX_HEADING_KP = 29;
     private static final double MAX_TRANSLATIONAL_KP = 3;
 
     Function<HardwareMap, Localizer> localizerFunction;
@@ -541,7 +541,7 @@ class HeadingBraking extends TuningOpMode<List<Double>> {
 
     public static int trials = 12;
     public static double maxPower = 1;
-    public static double minPower = 0.2;
+    public static double minPower = 0.4;
     public static double bias = 1.5; // how much it favors doing trials with higher powers
     public static double brakingPower = 0.001;
 
@@ -689,7 +689,7 @@ class HeadingTuner extends TuningOpMode<Double> {
     Function<HardwareMap, Localizer> localizerFunction;
     Function<HardwareMap, Drivetrain> drivetrainFunction;
 
-    private static final double POWER = 0.4;
+    private static final double POWER = 1.0;
     private static final double RUNTIME = 1.2;
     private static final int SAMPLES = 15;
     public static double ALPHA = 12;

@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.pedro;
 
+import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.revhub.localizers.ThreeWheelLocalizer;
 import com.pedropathing.tuning.autotune.Procedure;
@@ -12,6 +13,7 @@ import org.firstinspires.ftc.teamcode.pedro.procedures.ThreeWheelTuner;
 
 public class Tuning {
     // Tuners go here
+
     @Tuner
     public static Procedure mecanumTuner(){
         return new MecanumTuner();
@@ -25,8 +27,8 @@ public class Tuning {
         return new Tests(
                 hardwareMap -> new Mecanum(hardwareMap, Constants.drivetrainConfig),
                 hardwareMap -> new ThreeWheelLocalizer(hardwareMap, Constants.localizerConfig),
-                null
-        );
+                ()-> new Foresight(Constants.foresightConfig));
+
     }
     @Tuner
     public static Procedure threeWheelTuner(){
