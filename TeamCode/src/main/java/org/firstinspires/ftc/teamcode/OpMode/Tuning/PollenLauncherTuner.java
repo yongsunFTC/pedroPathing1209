@@ -1,8 +1,8 @@
 package org.firstinspires.ftc.teamcode.OpMode.Tuning;
 
-import com.acmerobotics.dashboard.FtcDashboard;
-import com.acmerobotics.dashboard.config.Config;
-import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
+import com.bylazar.configurables.annotations.Configurable;
+import com.bylazar.telemetry.PanelsTelemetry;
+import com.bylazar.telemetry.TelemetryManager;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -15,7 +15,7 @@ import com.qualcomm.robotcore.hardware.VoltageSensor;
 import java.util.List;
 
 /**
- * Pollen launcher tuner for FTC Dashboard: http://192.168.43.1:8080/dash
+ * Pollen launcher tuner for Panels: http://192.168.43.1:8001
  *
  * Runs its own fast velocity loop in RUN_WITHOUT_ENCODER, so it isn't limited by the hub's
  * 20 Hz built-in PIDF or the ~85% speed cap of RUN_USING_ENCODER.
@@ -31,10 +31,10 @@ import java.util.List;
  *   Dpad up/down target +/- TARGET_STEP ticks/s
  *
  * Shots are detected automatically from the speed dip. For each shot the log shows how far
- * the speed dropped and how long it took to recover. Graph target / velocity / power in the
- * Dashboard and tune kF, kP and KICK_POWER until 4 shots in a row look the same.
+ * the speed dropped and how long it took to recover. Graph target / velocity / power in
+ * Panels and tune kF, kP and KICK_POWER until 4 shots in a row look the same.
  */
-@Config
+@Configurable
 @TeleOp(name = "Pollen Launcher Tuner", group = "Tuning")
 public class PollenLauncherTuner extends LinearOpMode {
 
@@ -73,7 +73,7 @@ public class PollenLauncherTuner extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+        TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
 
         List<LynxModule> hubs = hardwareMap.getAll(LynxModule.class);
         for (LynxModule hub : hubs) hub.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
@@ -99,9 +99,9 @@ public class PollenLauncherTuner extends LinearOpMode {
             if (doorNectar != null) doorNectar.setPosition(NECTAR_DOOR_POS);
         }
 
-        telemetry.addLine("A = launcher, X = intake, Y = clear log, dpad = target");
-        if (intake == null) telemetry.addLine("No motor named '" + INTAKE_NAME + "': feed by hand");
-        telemetry.update();
+        panels.debug("A = launcher, X = intake, Y = clear log, dpad = target");
+        if (intake == null) panels.debug("No motor named '" + INTAKE_NAME + "': feed by hand");
+        panels.update(telemetry);
 
         waitForStart();
 
@@ -199,18 +199,18 @@ public class PollenLauncherTuner extends LinearOpMode {
             double loopMs = (loopNow - loopStart) / 1e6;
             loopStart = loopNow;
 
-            telemetry.addData("target", target);
-            telemetry.addData("velocity", velocity);
-            telemetry.addData("error", error);
-            telemetry.addData("power", power);
-            telemetry.addData("voltage", voltage);
-            telemetry.addData("ready", ready);
-            telemetry.addData("feeding", feeding);
-            telemetry.addData("lastDip", lastDip);
-            telemetry.addData("lastRecoveryMs", lastRecoveryMs);
-            telemetry.addData("loopMs", loopMs);
-            telemetry.addLine(shotLog.toString());
-            telemetry.update();
+            panels.addData("target", target);
+            panels.addData("velocity", velocity);
+            panels.addData("error", error);
+            panels.addData("power", power);
+            panels.addData("voltage", voltage);
+            panels.addData("ready", ready);
+            panels.addData("feeding", feeding);
+            panels.addData("lastDip", lastDip);
+            panels.addData("lastRecoveryMs", lastRecoveryMs);
+            panels.addData("loopMs", loopMs);
+            for (String line : shotLog.toString().split("\n")) if (!line.isEmpty()) panels.debug(line);
+            panels.update(telemetry);   // sends to Panels and the Driver Station
         }
 
         launcher.setPower(0);
