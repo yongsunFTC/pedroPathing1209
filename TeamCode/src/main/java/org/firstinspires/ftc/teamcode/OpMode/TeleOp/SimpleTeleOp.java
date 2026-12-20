@@ -61,8 +61,8 @@ public class SimpleTeleOp extends OpMode {
     private void Drive(){
         follower.manual(
                 -gamepad1.left_stick_y,
-                gamepad1.left_stick_x,
-                gamepad1.right_stick_x
+                -gamepad1.left_stick_x,
+                -gamepad1.right_stick_x
         );
 
         follower.update();
