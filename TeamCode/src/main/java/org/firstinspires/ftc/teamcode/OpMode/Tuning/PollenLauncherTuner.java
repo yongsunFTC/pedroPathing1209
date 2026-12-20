@@ -1,0 +1,219 @@
+package org.firstinspires.ftc.teamcode.OpMode.Tuning;
+
+import com.acmerobotics.dashboard.FtcDashboard;
+import com.acmerobotics.dashboard.config.Config;
+import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
+import com.qualcomm.hardware.lynx.LynxModule;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
+
+import java.util.List;
+
+/**
+ * Pollen launcher tuner for FTC Dashboard: http://192.168.43.1:8080/dash
+ *
+ * Runs its own fast velocity loop in RUN_WITHOUT_ENCODER, so it isn't limited by the hub's
+ * 20 Hz built-in PIDF or the ~85% speed cap of RUN_USING_ENCODER.
+ *   power = (kF * target + kP * error) * 12V / battery voltage
+ *   plus optional bang-bang (full power when far below target)
+ *   plus an optional kick of extra power right after a shot is detected.
+ *
+ * Gamepad 1:
+ *   A            launcher on/off
+ *   X            intake (feeding) on/off. With GATE_FEED, the intake only runs while
+ *                the launcher is at speed, so each pollen waits for recovery.
+ *   Y            clear the shot log
+ *   Dpad up/down target +/- TARGET_STEP ticks/s
+ *
+ * Shots are detected automatically from the speed dip. For each shot the log shows how far
+ * the speed dropped and how long it took to recover. Graph target / velocity / power in the
+ * Dashboard and tune kF, kP and KICK_POWER until 4 shots in a row look the same.
+ */
+@Config
+@TeleOp(name = "Pollen Launcher Tuner", group = "Tuning")
+public class PollenLauncherTuner extends LinearOpMode {
+
+    // ---------- Hardware (names match SimpleTeleOp) ----------
+    public static String LAUNCH_MOTOR_NAME = "pollenLaunch";
+    public static boolean LAUNCH_MOTOR_REVERSED = true;  // SimpleTeleOp spins it with negative velocity
+    public static String INTAKE_NAME = "intake";
+    public static double INTAKE_POWER = -1.0;
+    public static boolean GATE_FEED = true;              // only feed while the launcher is at speed
+
+    // Servo positions for the pollen path (same as SimpleTeleOp scenario2)
+    public static boolean SET_SERVOS = true;
+    public static double BAR_POS = 0.48;                 // BLOCK_NECTAR; right bar mirrors (1 - pos)
+    public static double POLLEN_DOOR_POS = 0.507;        // OPEN_POLLEN_DOOR
+    public static double NECTAR_DOOR_POS = 0.7;          // CLOSED_NECTAR_DOOR
+
+    // ---------- Target ----------
+    public static double TARGET_TPS = 2000;              // ticks/s, SimpleTeleOp pollenPower
+    public static double TARGET_STEP = 25;
+
+    // ---------- Controller ----------
+    public static double kF = 0.0004;   // tune first: launcher should hold close to target with kP = 0
+    public static double kP = 0.002;
+    public static boolean BANG_BANG = true;
+    public static double BANG_THRESHOLD_TPS = 150;       // full power when this far below target
+    public static double NOMINAL_VOLTAGE = 12.0;
+
+    // ---------- Shot kick ----------
+    public static double KICK_POWER = 0.0;               // extra power after a shot is detected, e.g. 0.2
+    public static long KICK_MS = 80;
+
+    // ---------- Measurement ----------
+    public static double READY_TOLERANCE_TPS = 30;       // "at speed" when |error| is below this
+    public static double SHOT_DETECT_DROP_TPS = 60;      // a dip this big counts as a shot
+    public static double VELOCITY_FILTER = 0.3;          // 0..1, higher = less smoothing
+
+    @Override
+    public void runOpMode() {
+        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+
+        List<LynxModule> hubs = hardwareMap.getAll(LynxModule.class);
+        for (LynxModule hub : hubs) hub.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
+
+        DcMotorEx launcher = hardwareMap.get(DcMotorEx.class, LAUNCH_MOTOR_NAME);
+        launcher.setDirection(LAUNCH_MOTOR_REVERSED
+                ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
+        launcher.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        launcher.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        launcher.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+
+        DcMotorEx intake = hardwareMap.tryGet(DcMotorEx.class, INTAKE_NAME);
+        VoltageSensor battery = hardwareMap.voltageSensor.iterator().next();
+
+        if (SET_SERVOS) {
+            Servo barLeft = hardwareMap.tryGet(Servo.class, "BL");
+            Servo barRight = hardwareMap.tryGet(Servo.class, "BR");
+            Servo doorPollen = hardwareMap.tryGet(Servo.class, "DP");
+            Servo doorNectar = hardwareMap.tryGet(Servo.class, "DN");
+            if (barLeft != null) barLeft.setPosition(BAR_POS);
+            if (barRight != null) barRight.setPosition(1 - BAR_POS);
+            if (doorPollen != null) doorPollen.setPosition(POLLEN_DOOR_POS);
+            if (doorNectar != null) doorNectar.setPosition(NECTAR_DOOR_POS);
+        }
+
+        telemetry.addLine("A = launcher, X = intake, Y = clear log, dpad = target");
+        if (intake == null) telemetry.addLine("No motor named '" + INTAKE_NAME + "': feed by hand");
+        telemetry.update();
+
+        waitForStart();
+
+        boolean launcherOn = false, feeding = false;
+        boolean lastA = false, lastX = false, lastY = false, lastUp = false, lastDown = false;
+
+        long lastPos = launcher.getCurrentPosition();
+        long lastT = System.nanoTime();
+        double velocity = 0;
+
+        int shotCount = 0;
+        boolean trackingShot = false;
+        double readyVel = 0, shotMinVel = 0;
+        long shotStartMs = -100000;
+        double lastDip = 0, lastRecoveryMs = 0;
+        StringBuilder shotLog = new StringBuilder();
+
+        double voltage = battery.getVoltage();
+        long lastVoltageMs = 0;
+        long loopStart = System.nanoTime();
+
+        while (opModeIsActive()) {
+            for (LynxModule hub : hubs) hub.clearBulkCache();
+            long nowMs = System.currentTimeMillis();
+
+            // ----- velocity from encoder position -----
+            long pos = launcher.getCurrentPosition();
+            long t = System.nanoTime();
+            double dt = (t - lastT) / 1e9;
+            if (dt > 0) velocity += VELOCITY_FILTER * ((pos - lastPos) / dt - velocity);
+            lastPos = pos;
+            lastT = t;
+
+            if (nowMs - lastVoltageMs > 250) {   // voltage reads are slow
+                voltage = battery.getVoltage();
+                lastVoltageMs = nowMs;
+            }
+
+            // ----- buttons -----
+            if (gamepad1.a && !lastA) launcherOn = !launcherOn;
+            if (gamepad1.x && !lastX) feeding = !feeding;
+            if (gamepad1.y && !lastY) { shotLog.setLength(0); shotCount = 0; }
+            if (gamepad1.dpad_up && !lastUp) TARGET_TPS += TARGET_STEP;
+            if (gamepad1.dpad_down && !lastDown) TARGET_TPS = Math.max(0, TARGET_TPS - TARGET_STEP);
+            lastA = gamepad1.a; lastX = gamepad1.x; lastY = gamepad1.y;
+            lastUp = gamepad1.dpad_up; lastDown = gamepad1.dpad_down;
+
+            double target = launcherOn ? TARGET_TPS : 0;
+            double error = target - velocity;
+            boolean ready = launcherOn && Math.abs(error) < READY_TOLERANCE_TPS;
+
+            // ----- feeding -----
+            if (intake != null) {
+                // With the launcher off, X just runs the intake (for loading)
+                boolean runIntake = feeding && (!GATE_FEED || !launcherOn || ready);
+                intake.setPower(runIntake ? INTAKE_POWER : 0);
+            }
+
+            // ----- shot detection: speed dips well below where it was when ready -----
+            if (ready) readyVel = velocity;
+            if (launcherOn && !trackingShot && readyVel - velocity > SHOT_DETECT_DROP_TPS) {
+                trackingShot = true;
+                shotCount++;
+                shotStartMs = nowMs;
+                shotMinVel = velocity;
+            }
+            if (trackingShot) {
+                shotMinVel = Math.min(shotMinVel, velocity);
+                boolean timedOut = nowMs - shotStartMs > 2000;
+                if (ready || timedOut || !launcherOn) {
+                    lastDip = readyVel - shotMinVel;
+                    lastRecoveryMs = nowMs - shotStartMs;
+                    shotLog.append(String.format("#%d dip %.0f tps, %s %.0f ms\n", shotCount, lastDip,
+                            ready ? "recovered in" : "NOT recovered after", lastRecoveryMs));
+                    trackingShot = false;
+                }
+            }
+
+            // ----- controller -----
+            double power;
+            if (!launcherOn) {
+                power = 0;
+            } else if (BANG_BANG && error > BANG_THRESHOLD_TPS) {
+                power = 1.0;
+            } else {
+                power = kF * target + kP * error;
+                if (nowMs - shotStartMs < KICK_MS) power += KICK_POWER;
+                power *= NOMINAL_VOLTAGE / voltage;
+            }
+            power = Math.max(0, Math.min(1, power));   // never drive the launcher backwards
+            launcher.setPower(power);
+
+            // ----- telemetry -----
+            long loopNow = System.nanoTime();
+            double loopMs = (loopNow - loopStart) / 1e6;
+            loopStart = loopNow;
+
+            telemetry.addData("target", target);
+            telemetry.addData("velocity", velocity);
+            telemetry.addData("error", error);
+            telemetry.addData("power", power);
+            telemetry.addData("voltage", voltage);
+            telemetry.addData("ready", ready);
+            telemetry.addData("feeding", feeding);
+            telemetry.addData("lastDip", lastDip);
+            telemetry.addData("lastRecoveryMs", lastRecoveryMs);
+            telemetry.addData("loopMs", loopMs);
+            telemetry.addLine(shotLog.toString());
+            telemetry.update();
+        }
+
+        launcher.setPower(0);
+        if (intake != null) intake.setPower(0);
+    }
+}
