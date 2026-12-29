@@ -56,7 +56,7 @@ public class PollenLauncherTuner extends LinearOpMode {
     public static boolean LAUNCH_MOTOR_REVERSED = true;  // SimpleTeleOp spins it with negative velocity
     public static String INTAKE_NAME = "intake";
     public static double INTAKE_POWER = -1.0;
-    public static boolean GATE_FEED = true;              // only feed while the launcher is at speed
+    public static boolean GATE_FEED = false;              // only feed while the launcher is at speed
 
     // Servo positions for the pollen path (same as SimpleTeleOp scenario2)
     public static boolean SET_SERVOS = true;
@@ -65,7 +65,7 @@ public class PollenLauncherTuner extends LinearOpMode {
     public static double NECTAR_DOOR_POS = 0.7;          // CLOSED_NECTAR_DOOR
 
     // ---------- Target ----------
-    public static double TARGET_TPS = 2000;              // ticks/s, SimpleTeleOp pollenPower
+    public static double TARGET_TPS = 1700;              // ticks/s, SimpleTeleOp pollenPower
     public static double TARGET_STEP = 25;
 
     // ---------- Controller ----------

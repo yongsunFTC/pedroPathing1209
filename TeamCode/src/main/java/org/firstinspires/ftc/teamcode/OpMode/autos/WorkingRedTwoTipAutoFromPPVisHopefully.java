@@ -46,7 +46,7 @@ public class WorkingRedTwoTipAutoFromPPVisHopefully extends OpMode {
     }
     @Override
     public void start() {
-        timer
+        //timer
         schedule(follow(follower, flower1()));
         schedule(follow(follower, shoot2()));
         schedule(follow(follower, flower2()));
