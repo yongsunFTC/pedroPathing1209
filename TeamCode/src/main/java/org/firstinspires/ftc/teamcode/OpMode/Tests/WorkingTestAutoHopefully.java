@@ -69,10 +69,13 @@ public class WorkingTestAutoHopefully extends OpMode {
 
         //Turn test variables
 
-    private final Pose start = poseFactory.of(61.5, 9, -90);
-    private final Pose Tpath1 = poseFactory.of(61.5, 9, 90);
+    private final Pose start = poseFactory.of(0, 0, -90);
+    private final Pose Tpath1 = poseFactory.of(10, 10, 90);
+    private final Pose Tpath2 = poseFactory.of(0, 0, 90);
 
     public Path Tpath1() {return Paths.line(start, Tpath1).linear(start, Tpath1);}
+
+    public Path Tpath2() {return Paths.line(Tpath1, Tpath2).linear(Tpath1, Tpath2);}
 
 
     @Override
@@ -84,7 +87,8 @@ public class WorkingTestAutoHopefully extends OpMode {
         }
         @Override
         public void start() {
-        //schedule(follow(follower, Tpath1()));
+        schedule(follow(follower, Tpath1()));
+        //schedule(follow(follower, Tpath2()));
         /*if (timer.isDone() ){ schedule(follow(follower, path1())); counter++; }
         schedule(follow(follower, path2()));
         schedule(follow(follower, path3()));

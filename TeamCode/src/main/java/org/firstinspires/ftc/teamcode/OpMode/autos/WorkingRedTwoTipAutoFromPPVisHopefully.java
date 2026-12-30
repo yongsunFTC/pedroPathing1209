@@ -15,13 +15,15 @@ import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
 import org.firstinspires.ftc.teamcode.OpMode.Services.Timer;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 @Autonomous
 public class WorkingRedTwoTipAutoFromPPVisHopefully extends OpMode {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
-
     private Follower follower;
+    private Timer timer = new Timer(4);
+    private int counter = 0;
 
     private final Pose start = poseFactory.of(56, 8, 90);
     private final Pose path1 = poseFactory.of(12.4191, 37.9308, 160);
@@ -38,24 +40,41 @@ public class WorkingRedTwoTipAutoFromPPVisHopefully extends OpMode {
     private final Pose point5Start = poseFactory.of(58.8245, 116.2289, -90);
     private final Pose point5 = poseFactory.of(14.6872, 90.1204, -90);
 
-    Timer timer;
-
     @Override
     public void init() {
         Scheduler.reset();
+
+        follower = Constants.create(hardwareMap);
+        follower.setPose(start);
     }
     @Override
     public void start() {
-        //timer
         schedule(follow(follower, flower1()));
-        schedule(follow(follower, shoot2()));
-        schedule(follow(follower, flower2()));
-        schedule(follow(follower, shoot3()));
-        schedule(follow(follower, park()));
+        timer.reset();
     }
 
     @Override
     public void loop() {
+        if(timer.isDone() && counter == 0) {
+            schedule(follow(follower, shoot2()));
+            counter++;
+            timer.reset();
+        }
+        if(timer.isDone() && counter == 1) {
+            schedule(follow(follower, flower2()));
+            counter++;
+            timer.reset();
+        }
+        if(timer.isDone() && counter == 2) {
+            schedule(follow(follower, shoot3()));
+            counter++;
+            timer.reset();
+        }
+        if(timer.isDone() && counter == 3) {
+            schedule(follow(follower, park()));
+            counter++;
+        }
+
         follower.update();
         Scheduler.execute();
     }
