@@ -35,20 +35,20 @@ public class WorkingTestAutoHopefully extends OpMode {
 
     //ShooterAngleTest Variables
 
-    private final Pose Sstart = poseFactory.of(15, 132.501, 90);
+    //private final Pose start = poseFactory.of(15, 132.501, 90);
     private final Pose Spath1 = poseFactory.of(18, 132.501, 100);
     private final Pose Spath2 = poseFactory.of(20, 132.501, 110);
     private final Pose Spath3 = poseFactory.of(18, 132.501, 120);
     private final Pose Spath4 = poseFactory.of(15, 132.501, 130);
 
-    public Path Spath1() { return Paths.line(Sstart, Spath1).linear(Sstart, Spath1); }
-    public Path Spath2() { return Paths.line(Sstart, Spath1).linear(Sstart, Spath2); }
-    public Path Spath3() { return Paths.line(Sstart, Spath1).linear(Sstart, Spath3); }
-    public Path Spath4() { return Paths.line(Sstart, Spath1).linear(Sstart, Spath4); }
+    public Path Spath1() { return Paths.line(start, Spath1).linear(start, Spath1); }
+    public Path Spath2() { return Paths.line(start, Spath1).linear(start, Spath2); }
+    public Path Spath3() { return Paths.line(start, Spath1).linear(start, Spath3); }
+    public Path Spath4() { return Paths.line(start, Spath1).linear(start, Spath4); }
 
     //Precision test Variables
 
-        private final Pose start = poseFactory.of(61.5, 9, -90);
+        //private final Pose start = poseFactory.of(61.5, 9, -90);
         private final Pose path1 = poseFactory.of(61.5, 32, -90);
         private final Pose point2start = poseFactory.of(61.5, 32, -90);
         private final Pose point2 = poseFactory.of(37.5, 32, -90);
@@ -67,6 +67,13 @@ public class WorkingTestAutoHopefully extends OpMode {
             return Paths.line(point3start, point3).linear(point3start, point3);
         }
 
+        //Turn test variables
+
+    private final Pose start = poseFactory.of(61.5, 9, -90);
+    private final Pose Tpath1 = poseFactory.of(61.5, 9, 90);
+
+    public Path Tpath1() {return Paths.line(start, Tpath1).linear(start, Tpath1);}
+
 
     @Override
         public void init() {
@@ -77,19 +84,24 @@ public class WorkingTestAutoHopefully extends OpMode {
         }
         @Override
         public void start() {
+        //schedule(follow(follower, Tpath1()));
         /*if (timer.isDone() ){ schedule(follow(follower, path1())); counter++; }
         schedule(follow(follower, path2()));
         schedule(follow(follower, path3()));
         schedule(follow(follower, path4()));
             //schedule(follow(follower, path5()));*/
+
+            TheCoolerTimer.reset();
         }
 
         @Override
         public void loop() {
             //shooterAngleTest();
-            precisionTest();
+            //precisionTest();
             follower.update();
             Scheduler.execute();
+            telemetry.addData("position", follower.pose());
+
         }
     private void shooterAngleTest() {
         if (timer.isDone() && counter == 0) {
@@ -115,9 +127,13 @@ public class WorkingTestAutoHopefully extends OpMode {
     }
     
     private void precisionTest() {
+            //if the timer is done and the counter is at the right value (increment by 1), then
+        // it follows the path
+        //timer starts on ??
             if (TheCoolerTimer.isDone() && TheCoolerCounter == 0) {
                 schedule(follow(follower, path1()));
                 TheCoolerCounter++;
+                //reset the timer
                 TheCoolerTimer.reset();
             }
         if (TheCoolerTimer.isDone() && TheCoolerCounter == 1) {
